@@ -113,6 +113,7 @@ class MarkdownBuilder implements md.NodeVisitor {
     this.fitContent = false,
     this.onSelectionChanged,
     this.onTapText,
+    this.forceStrutHeight = true,
     this.contextMenuBuilder,
     this.softLineBreak = false,
   });
@@ -161,6 +162,16 @@ class MarkdownBuilder implements md.NodeVisitor {
 
   /// Default tap handler used when [selectable] is set to true
   final VoidCallback? onTapText;
+
+  /// Whether the strut height is forced onto every line of a text block.
+  ///
+  /// Defaults to true, which keeps a consistent line height within each block
+  /// so mixed font weights no longer shift it. Set to false to let lines grow
+  /// to their natural height; the [StrutStyle] is still applied as a minimum.
+  ///
+  /// The strut is never forced for a block containing a [WidgetSpan], which
+  /// may be taller than the strut and must be able to expand its line.
+  final bool forceStrutHeight;
 
   /// Builds the text selection toolbar when [selectable] is set to true.
   ///
@@ -255,14 +266,16 @@ class MarkdownBuilder implements md.NodeVisitor {
         } else {
           decoration = null;
         }
-        _tables.single.rows.add(TableRow(
-          decoration: decoration,
-          // TODO(stuartmorgan): This should be fixed, not suppressed; enabling
-          // this lint warning exposed that the builder is modifying the
-          // children of TableRows, even though they are @immutable.
-          // ignore: prefer_const_literals_to_create_immutables
-          children: <Widget>[],
-        ));
+        _tables.single.rows.add(
+          TableRow(
+            decoration: decoration,
+            // TODO(stuartmorgan): This should be fixed, not suppressed; enabling
+            // this lint warning exposed that the builder is modifying the
+            // children of TableRows, even though they are @immutable.
+            // ignore: prefer_const_literals_to_create_immutables
+            children: <Widget>[],
+          ),
+        );
       }
       final _BlockElement bElement = _BlockElement(tag);
       if (start != null) {
@@ -279,9 +292,7 @@ class MarkdownBuilder implements md.NodeVisitor {
         final String? destination = element.attributes['href'];
         final String title = element.attributes['title'] ?? '';
 
-        _linkHandlers.add(
-          delegate.createLink(text, destination, title),
-        );
+        _linkHandlers.add(delegate.createLink(text, destination, title));
       }
 
       _addParentInlineIfNeeded(_blocks.last.tag);
@@ -350,18 +361,19 @@ class MarkdownBuilder implements md.NodeVisitor {
       child = builders[_blocks.last.tag!]!.visitText(text, styleSheet.styles[_blocks.last.tag!]);
     } else if (_blocks.last.tag == 'pre') {
       child = _ScrollControllerBuilder(
-          builder: (BuildContext context, ScrollController preScrollController, Widget? child) {
-            return Scrollbar(
+        builder: (BuildContext context, ScrollController preScrollController, Widget? child) {
+          return Scrollbar(
+            controller: preScrollController,
+            child: SingleChildScrollView(
               controller: preScrollController,
-              child: SingleChildScrollView(
-                controller: preScrollController,
-                scrollDirection: Axis.horizontal,
-                padding: styleSheet.codeblockPadding,
-                child: child,
-              ),
-            );
-          },
-          child: _buildRichText(delegate.formatText(styleSheet, text.text)));
+              scrollDirection: Axis.horizontal,
+              padding: styleSheet.codeblockPadding,
+              child: child,
+            ),
+          );
+        },
+        child: _buildRichText(delegate.formatText(styleSheet, text.text)),
+      );
     } else {
       TextStyle? style;
 
@@ -415,8 +427,7 @@ class MarkdownBuilder implements md.NodeVisitor {
                     WrapAlignment.spaceAround ||
                     WrapAlignment.spaceBetween ||
                     WrapAlignment.spaceEvenly ||
-                    WrapAlignment.start =>
-                      CrossAxisAlignment.start,
+                    WrapAlignment.start => CrossAxisAlignment.start,
 
                     // Center
                     WrapAlignment.center => CrossAxisAlignment.center,
@@ -449,7 +460,8 @@ class MarkdownBuilder implements md.NodeVisitor {
             child: defaultChild(),
           );
         } else {
-          child = builder.visitElementAfterWithContext(
+          child =
+              builder.visitElementAfterWithContext(
                 delegate.context,
                 element,
                 styleSheet.styles[tag],
@@ -491,22 +503,21 @@ class MarkdownBuilder implements md.NodeVisitor {
           }
           child = Row(
             mainAxisSize: fitContent ? MainAxisSize.min : MainAxisSize.max,
-            textBaseline:
-                listItemCrossAxisAlignment == MarkdownListItemCrossAxisAlignment.start ? null : TextBaseline.alphabetic,
+            textBaseline: listItemCrossAxisAlignment == MarkdownListItemCrossAxisAlignment.start
+                ? null
+                : TextBaseline.alphabetic,
             crossAxisAlignment: listItemCrossAxisAlignment == MarkdownListItemCrossAxisAlignment.start
                 ? CrossAxisAlignment.start
                 : CrossAxisAlignment.baseline,
             children: <Widget>[
               SizedBox(
-                width: (styleSheet.listIndent ?? 0) +
+                width:
+                    (styleSheet.listIndent ?? 0) +
                     (styleSheet.listBulletPadding ?? EdgeInsets.zero).left +
                     (styleSheet.listBulletPadding ?? EdgeInsets.zero).right,
                 child: bullet,
               ),
-              Flexible(
-                fit: fitContent ? FlexFit.loose : FlexFit.tight,
-                child: child,
-              )
+              Flexible(fit: fitContent ? FlexFit.loose : FlexFit.tight, child: child),
             ],
           );
         }
@@ -535,22 +546,12 @@ class MarkdownBuilder implements md.NodeVisitor {
       } else if (tag == 'blockquote') {
         child = DecoratedBox(
           decoration: styleSheet.blockquoteDecoration!,
-          child: Padding(
-            padding: styleSheet.blockquotePadding!,
-            child: child,
-          ),
+          child: Padding(padding: styleSheet.blockquotePadding!, child: child),
         );
       } else if (tag == 'pre') {
-        child = Container(
-          clipBehavior: Clip.hardEdge,
-          decoration: styleSheet.codeblockDecoration,
-          child: child,
-        );
+        child = Container(clipBehavior: Clip.hardEdge, decoration: styleSheet.codeblockDecoration, child: child);
       } else if (tag == 'hr' && builder == null) {
-        child = Container(
-          decoration: styleSheet.horizontalRuleDecoration,
-          margin: styleSheet.horizontalRulePadding,
-        );
+        child = Container(decoration: styleSheet.horizontalRuleDecoration, margin: styleSheet.horizontalRulePadding);
       }
 
       if (_isListTag(tag)) {
@@ -563,6 +564,13 @@ class MarkdownBuilder implements md.NodeVisitor {
 
       _addBlockChild(child);
     } else {
+      // An unknown container element (the `div` behind `> [!NOTE]`) can reach
+      // here with too few inlines to unwind: `.removeLast()` then threw
+      // RangeError and `.last` would too. Nothing to close in that case (#59).
+      if (_inlines.length < 2) {
+        _inlines.clear();
+        return;
+      }
       final _InlineElement current = _inlines.removeLast();
       final _InlineElement parent = _inlines.last;
       EdgeInsets padding = EdgeInsets.zero;
@@ -589,14 +597,12 @@ class MarkdownBuilder implements md.NodeVisitor {
         }
       } else if (tag == 'img') {
         // create an image widget for this image
-        current.children.add(_buildPadding(
-          padding,
-          _buildImage(
-            element.attributes['src']!,
-            element.attributes['title'],
-            element.attributes['alt'],
+        current.children.add(
+          _buildPadding(
+            padding,
+            _buildImage(element.attributes['src']!, element.attributes['title'], element.attributes['alt']),
           ),
-        ));
+        );
       } else if (tag == 'br') {
         current.children.add(_buildRichText(const TextSpan(text: '\n')));
       } else if (tag == 'th' || tag == 'td') {
@@ -685,10 +691,7 @@ class MarkdownBuilder implements md.NodeVisitor {
     // Clip the table to the border radius if one is specified
     final BorderRadiusGeometry? borderRadius = styleSheet.tableBorder?.borderRadius;
     if (borderRadius != null) {
-      return ClipRRect(
-        borderRadius: borderRadius,
-        child: table,
-      );
+      return ClipRRect(borderRadius: borderRadius, child: table);
     }
 
     return table;
@@ -736,11 +739,7 @@ class MarkdownBuilder implements md.NodeVisitor {
     final InlineSpan? span = _getInlineSpanFromText(child);
     if (span == null) {
       final TapGestureRecognizer recognizer = _linkHandlers.last as TapGestureRecognizer;
-      return GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: recognizer.onTap,
-        child: child,
-      );
+      return GestureDetector(behavior: HitTestBehavior.opaque, onTap: recognizer.onTap, child: child);
     }
 
     if (!_containsWidgetSpan(span)) {
@@ -799,11 +798,7 @@ class MarkdownBuilder implements md.NodeVisitor {
         alignment: span.alignment,
         baseline: span.baseline,
         style: span.style,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: recognizer.onTap,
-          child: span.child,
-        ),
+        child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: recognizer.onTap, child: span.child),
       );
     }
 
@@ -871,21 +866,13 @@ class MarkdownBuilder implements md.NodeVisitor {
     if (isUnordered) {
       return Padding(
         padding: bulletPadding,
-        child: Text(
-          '•',
-          textAlign: TextAlign.center,
-          style: styleSheet.listBullet,
-        ),
+        child: Text('•', textAlign: TextAlign.center, style: styleSheet.listBullet),
       );
     }
 
     return Padding(
       padding: bulletPadding,
-      child: Text(
-        '${index + 1}.',
-        textAlign: TextAlign.right,
-        style: styleSheet.listBullet,
-      ),
+      child: Text('${index + 1}.', textAlign: TextAlign.right, style: styleSheet.listBullet),
     );
   }
 
@@ -894,8 +881,9 @@ class MarkdownBuilder implements md.NodeVisitor {
         ? styleSheet.tableHeadCellsPadding!
         : styleSheet.tableCellsPadding ?? EdgeInsets.zero;
 
-    final TextStyle cellStyle =
-        isHeader && styleSheet.tableHead != null ? styleSheet.tableHead! : styleSheet.tableBody ?? const TextStyle();
+    final TextStyle cellStyle = isHeader && styleSheet.tableHead != null
+        ? styleSheet.tableHead!
+        : styleSheet.tableBody ?? const TextStyle();
 
     return TableCell(
       child: Padding(
@@ -927,10 +915,12 @@ class MarkdownBuilder implements md.NodeVisitor {
 
   void _addParentInlineIfNeeded(String? tag) {
     if (_inlines.isEmpty) {
-      _inlines.add(_InlineElement(
-        tag,
-        style: _isInBlockquote ? styleSheet.blockquote : (tag != null ? styleSheet.styles[tag] : null),
-      ));
+      _inlines.add(
+        _InlineElement(
+          tag,
+          style: _isInBlockquote ? styleSheet.blockquote : (tag != null ? styleSheet.styles[tag] : null),
+        ),
+      );
     }
   }
 
@@ -961,23 +951,26 @@ class MarkdownBuilder implements md.NodeVisitor {
       }
     }
 
-    final _InlineElement inline = _inlines.single;
-    if (inline.children.isNotEmpty) {
-      final List<Widget> mergedInlines = _mergeInlineChildren(
-        inline.children,
-        textAlign,
-      );
-      final Wrap wrap = Wrap(
-        crossAxisAlignment: WrapCrossAlignment.center,
-        alignment: blockAlignment,
-        children: mergedInlines,
-      );
+    // Not `.single`: an unknown container element (e.g. the `div` that
+    // `> [!NOTE]` alert syntax produces) can leave more than one inline here,
+    // and `.single` threw "Bad state: Too many elements" (#59). Emit one Wrap
+    // per inline instead. This removes the crash only; rendering alert blocks
+    // properly is left open for phase 2.
+    for (final _InlineElement inline in _inlines) {
+      if (inline.children.isNotEmpty) {
+        final List<Widget> mergedInlines = _mergeInlineChildren(inline.children, textAlign);
+        final Wrap wrap = Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          alignment: blockAlignment,
+          children: mergedInlines,
+        );
 
-      if (textPadding == EdgeInsets.zero) {
-        _addBlockChild(wrap);
-      } else {
-        final Padding padding = Padding(padding: textPadding, child: wrap);
-        _addBlockChild(padding);
+        if (textPadding == EdgeInsets.zero) {
+          _addBlockChild(wrap);
+        } else {
+          final Padding padding = Padding(padding: textPadding, child: wrap);
+          _addBlockChild(padding);
+        }
       }
     }
 
@@ -991,41 +984,44 @@ class MarkdownBuilder implements md.NodeVisitor {
       return <InlineSpan>[span];
     }
 
-    // Merge the style of the parent with the style of the children
-    final Iterable<InlineSpan> spans = span.children!.map((InlineSpan childSpan) {
-      if (childSpan is TextSpan) {
-        return TextSpan(
-          text: childSpan.text,
-          recognizer: childSpan.recognizer,
-          semanticsLabel: childSpan.semanticsLabel,
-          style: childSpan.style?.merge(span.style),
-        );
-      } else {
-        return childSpan;
-      }
-    });
-
-    return spans;
+    // Merge the style of the parent with the style of the children. Each child
+    // keeps its own children, and the parent keeps its own text: dropping them
+    // used to discard a WidgetSpan nested two or more TextSpan levels deep
+    // before it ever reached _buildRichText (#175). Inherited styling is still
+    // correct because TextSpan style composition happens at render.
+    return <InlineSpan>[
+      if (span.text != null && span.text!.isNotEmpty) TextSpan(text: span.text, style: span.style),
+      ...span.children!.map((InlineSpan childSpan) {
+        if (childSpan is TextSpan) {
+          return TextSpan(
+            text: childSpan.text,
+            recognizer: childSpan.recognizer,
+            semanticsLabel: childSpan.semanticsLabel,
+            style: childSpan.style?.merge(span.style),
+            children: childSpan.children,
+          );
+        } else {
+          return childSpan;
+        }
+      }),
+    ];
   }
 
   // Accesses the TextSpan property correctly depending on the widget type.
   // Returns null if not a valid (text) widget.
   InlineSpan? _getInlineSpanFromText(Widget widget) => switch (widget) {
-        SelectableText() => widget.textSpan,
-        Text() => widget.textSpan,
-        RichText() => widget.text,
-        _ => null
-      };
+    SelectableText() => widget.textSpan,
+    Text() => widget.textSpan,
+    RichText() => widget.text,
+    _ => null,
+  };
 
   /// Merges adjacent [TextSpan] children.
   /// Also forces a specific [TextAlign] regardless of merging.
   /// This is essential for table column alignment, since desired column alignment
   /// is discovered after the text widgets have been created. This function is the
   /// last chance to enforce the desired column alignment in the texts.
-  List<Widget> _mergeInlineChildren(
-    List<Widget> children,
-    TextAlign? textAlign,
-  ) {
+  List<Widget> _mergeInlineChildren(List<Widget> children, TextAlign? textAlign) {
     // List of text widgets (merged) and non-text widgets (non-merged)
     final List<Widget> mergedWidgets = <Widget>[];
 
@@ -1164,17 +1160,28 @@ class MarkdownBuilder implements md.NodeVisitor {
         continue;
       }
 
-      final bool matchStyle = nextChild.recognizer == previous.recognizer &&
+      final bool matchStyle =
+          nextChild.recognizer == previous.recognizer &&
           nextChild.semanticsLabel == previous.semanticsLabel &&
           nextChild.style == previous.style;
 
       if (matchStyle) {
-        mergedSpans.add(TextSpan(
-          text: previous.toPlainText() + nextChild.toPlainText(),
-          recognizer: previous.recognizer,
-          semanticsLabel: previous.semanticsLabel,
-          style: previous.style,
-        ));
+        // Concatenating toPlainText() would flatten nested children: a
+        // WidgetSpan a few levels down becomes U+FFFC and the widget vanishes.
+        // Only merge spans that have no children of their own (#175).
+        final bool bothLeaves = (previous.children?.isEmpty ?? true) && (nextChild.children?.isEmpty ?? true);
+        if (!bothLeaves) {
+          mergedSpans.addAll(<InlineSpan>[previous, nextChild]);
+          continue;
+        }
+        mergedSpans.add(
+          TextSpan(
+            text: previous.toPlainText() + nextChild.toPlainText(),
+            recognizer: previous.recognizer,
+            semanticsLabel: previous.semanticsLabel,
+            style: previous.style,
+          ),
+        );
       } else {
         mergedSpans.addAll(<InlineSpan>[previous, nextChild]);
       }
@@ -1185,12 +1192,20 @@ class MarkdownBuilder implements md.NodeVisitor {
     return mergedSpans;
   }
 
+  bool _hasWidgetSpan(InlineSpan span) {
+    if (span is WidgetSpan) {
+      return true;
+    }
+    return span is TextSpan && (span.children?.any(_hasWidgetSpan) ?? false);
+  }
+
   Widget _buildRichText(TextSpan text, {TextAlign? textAlign, String? key}) {
     //Adding a unique key prevents the problem of using the same link handler for text spans with the same text
     final Key k = key == null ? UniqueKey() : Key(key);
     // Force a consistent line height within each text block, derived from the
     // span's own base style so headers/blockquotes keep their correct height
     // while mixed font weights within a block no longer shift line height.
+    // Inline widgets may be taller than that strut and must expand their lines.
     final TextStyle? baseStyle = text.style ?? styleSheet.p;
     final StrutStyle? strutStyle = baseStyle != null
         ? StrutStyle(
@@ -1198,7 +1213,7 @@ class MarkdownBuilder implements md.NodeVisitor {
             fontSize: baseStyle.fontSize ?? styleSheet.p?.fontSize,
             height: baseStyle.height ?? styleSheet.p?.height,
             leading: 0,
-            forceStrutHeight: false,
+            forceStrutHeight: forceStrutHeight && !_hasWidgetSpan(text),
           )
         : null;
     if (selectable) {
@@ -1209,7 +1224,7 @@ class MarkdownBuilder implements md.NodeVisitor {
         strutStyle: strutStyle,
         onSelectionChanged: onSelectionChanged != null
             ? (TextSelection selection, SelectionChangedCause? cause) =>
-                onSelectionChanged!(text.toPlainText(), selection, cause)
+                  onSelectionChanged!(text.toPlainText(), selection, cause)
             : null,
         onTap: onTapText,
         contextMenuBuilder: contextMenuBuilder,
@@ -1275,18 +1290,12 @@ class _MarkdownListSelectionContainerState extends State<_MarkdownListSelectionC
 
   @override
   Widget build(BuildContext context) {
-    return SelectionContainer(
-      delegate: _delegate,
-      child: widget.child,
-    );
+    return SelectionContainer(delegate: _delegate, child: widget.child);
   }
 }
 
 class _ScrollControllerBuilder extends StatefulWidget {
-  const _ScrollControllerBuilder({
-    required this.builder,
-    this.child,
-  });
+  const _ScrollControllerBuilder({required this.builder, this.child});
 
   final ValueWidgetBuilder<ScrollController> builder;
 

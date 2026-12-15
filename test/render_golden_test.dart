@@ -11,16 +11,16 @@
 // via FLUTTER_ROOT, which `flutter test` always sets) so the goldens show
 // actual glyphs rather than the Ahem test font.
 //
-// To regenerate the reference images after an intentional change:
+// Reference images are never regenerated on a developer machine. To
+// regenerate them after an intentional change, run the manual
+// `Regenerate golden references` workflow_dispatch job in GitHub Actions
+// (from `main`), which runs on the pinned macOS runner and opens a PR.
 //
-//   flutter test test/render_golden_test.dart --update-goldens
-//
-// The comparison is pixel-exact, and font rasterisation varies across machines
-// and Flutter versions. Because CI tracks the unpinned `stable` channel, these
-// goldens are skipped there (via GITHUB_ACTIONS) to avoid flaky failures when
-// CI's Flutter drifts from the version used to generate them; they still run in
-// the local `flutter test` suite. Pin the CI Flutter version to also verify
-// them in CI.
+// Goldens run only under --dart-define=GOLDENS=true (validate.sh forwards it),
+// because the references are generated on one pinned CI runner and font
+// rasterisation varies across machines and Flutter versions. Everywhere else
+// they are skipped and say so. Comparison tolerates a little pixel drift;
+// see TolerantGoldenComparator in utils.dart.
 import 'dart:io' as io;
 
 import 'package:flutter/foundation.dart';
@@ -29,8 +29,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-final bool _isLinux = !kIsWeb && io.Platform.isLinux;
-final bool _inCi = !kIsWeb && io.Platform.environment['GITHUB_ACTIONS'] == 'true';
+import 'utils.dart';
 
 /// Directory holding the Roboto and MaterialIcons fonts shipped with the
 /// Flutter SDK, or `null` if it cannot be located.
@@ -110,6 +109,10 @@ Future<void> _expectGolden(WidgetTester tester, String data, String file) async 
   tester.view.physicalSize = const Size(390 * 2.0, 844 * 2.0);
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
+  // Unmount the tree. Without this leak_tracker reports the still-mounted
+  // MaterialApp (and its HeroController and _MaterialAppState) as
+  // notDisposed at tearDownAll -- 520 objects, one whole failing test that
+  // had nothing to do with the pixels being compared.
   addTearDown(() async {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
@@ -120,9 +123,7 @@ Future<void> _expectGolden(WidgetTester tester, String data, String file) async 
     useMaterial3: true,
     brightness: Brightness.light,
   );
-  final ThemeData theme = base.copyWith(
-    textTheme: base.textTheme.apply(fontFamily: 'Roboto'),
-  );
+  final ThemeData theme = base.copyWith(textTheme: base.textTheme.apply(fontFamily: 'Roboto'));
 
   await tester.pumpWidget(
     MaterialApp(
@@ -158,12 +159,20 @@ void main() => defineTests();
 
 void defineTests() {
   final String? fontsDir = _materialFontsDir();
-  final bool skip = kIsWeb || _isLinux || _inCi || fontsDir == null;
 
   group('Golden render', () {
     setUpAll(() async {
-      if (fontsDir == null) {
+      setUpGoldens();
+      if (!kGoldensEnabled) {
         return;
+      }
+      if (fontsDir == null) {
+        final String? root = kIsWeb ? null : io.Platform.environment['FLUTTER_ROOT'];
+        throw StateError(
+          'GOLDENS=true is set, but Material fonts were not found under '
+          'FLUTTER_ROOT ($root). Cannot run golden render tests without '
+          'Roboto / MaterialIcons.',
+        );
       }
       await _loadFont('Roboto', <String>[
         '$fontsDir/Roboto-Regular.ttf',
@@ -177,19 +186,19 @@ void defineTests() {
     testWidgets(
       'formatting, emphasis, blockquotes and lists',
       (WidgetTester tester) => _expectGolden(tester, _formatting, 'formatting.png'),
-      skip: skip,
+      skip: !kGoldensEnabled,
     );
 
     testWidgets(
       'tables and task lists',
       (WidgetTester tester) => _expectGolden(tester, _tablesAndTasks, 'tables.png'),
-      skip: skip,
+      skip: !kGoldensEnabled,
     );
 
     testWidgets(
       'inline and fenced code blocks',
       (WidgetTester tester) => _expectGolden(tester, _code, 'code.png'),
-      skip: skip,
+      skip: !kGoldensEnabled,
     );
   });
 }

@@ -15,10 +15,17 @@ pub.dev.
 
 ### Testing
 
-- Run all tests: `flutter test`
+- Run all tests (goldens skipped): `flutter test`
+- Run all tests including goldens: `flutter test --dart-define=GOLDENS=true` or `./validate.sh --goldens`
 - Run tests with coverage: `rm -rf coverage && flutter test`
 - Run all tests via the aggregated suite: `flutter test test/all.dart`
 - Run a single test file: `flutter test test/<test_name>.dart`
+
+Golden tests are skipped by default locally and on the floor CI job, and run on
+the pinned macOS `3.50.1` CI job (`macos-26`). Golden reference images are
+regenerated only via the manual `Regenerate golden references`
+(`workflow_dispatch`) GitHub Actions job on `main`, never committed from a local
+developer machine.
 
 New test files should define a `defineTests()` entry point and be registered in
 `test/all.dart` so they run as part of the aggregated suite.
@@ -29,12 +36,33 @@ New test files should define a `defineTests()` entry point and be registered in
 - Format only staged files: `sh ./scripts/format.sh --only-staged`
 - Format with exit-on-change: `sh ./scripts/format.sh --set-exit-if-changed`
 - Analyze code: `flutter analyze --no-pub .`
-- Full validation: `./validate.sh` (runs clean, pub get, format, analyze, and test)
+- Full validation: `./validate.sh` (runs clean, pub get, format, analyze, and test; pass `--goldens` to include golden tests)
 
 ### Package management
 
 - Get dependencies: `flutter pub get`
 - Clean build: `flutter clean`
+
+### Lockfiles and the Compatibility Floor
+
+`pubspec.lock` and `example/pubspec.lock` are committed, and they track whichever
+toolchain last ran `flutter pub get` — in practice the Flutter `stable` CI uses.
+They cannot also track the Compatibility Floor.
+
+`flutter_test` pins transitive package versions per SDK, so the two toolchains
+want genuinely different resolutions. Flutter 3.50.1 resolves `meta 1.19.0` plus
+a `listen` dependency that nothing in `pubspec.yaml` declares; Flutter 3.35.0
+resolves `meta 1.16.0` and no `listen`. A `pub get` on either toolchain rewrites
+both lockfiles to its own resolution and undoes the other.
+
+What that means in practice:
+
+- "A fresh checkout has no diff after `flutter pub get`" holds only on the
+  toolchain that produced the committed lockfiles. On the other one, expect a
+  diff in both lockfiles. That is expected and not a defect.
+- Never hand-edit a lockfile. Regenerate it with `flutter pub get`.
+- The Compatibility Floor is enforced by running `flutter analyze` and
+  `flutter test` on Flutter 3.35.0, not by the committed lockfiles. Do both.
 
 ### Example app
 
@@ -45,7 +73,7 @@ New test files should define a `defineTests()` entry point and be registered in
 
 ## Code style
 
-- Line length: 120 characters (configured in `pubspec.yaml`).
+- Line length: 120 characters (configured in `analysis_options.yaml` and `scripts/format.sh`).
 - Follows the Flutter/Dart team's `analysis_options.yaml` with minor
   modifications.
 - Public API documentation is required (`public_member_api_docs`).
@@ -97,14 +125,26 @@ example app launch).
 
 Publishing goes to pub.dev and is **tag-triggered**.
 
-- **Publishing is tag-triggered.** `.github/workflows/publish.yaml` fires on a
-  pushed tag matching `v[0-9]+.[0-9]+.[0-9]+` and runs `flutter pub publish --force`
-  via pub.dev **OIDC** (configured in the pub.dev package admin — no token in the
-  repo). **Pushing the `vX.Y.Z` tag *is* the publish action**; there is no manual
-  `pub publish` step. It is irreversible — a published version cannot be
-  unpublished.
-- **CI:** `.github/workflows/flutter.yaml` runs `./validate.sh` plus Android
-  integration tests on every push to `main` and every PR.
+- **Publishing is tag-triggered.** `.github/workflows/publish.yaml` fires on
+  pushed stable tags (`v[0-9]+.[0-9]+.[0-9]+`) and prerelease tags
+  (`v[0-9]+.[0-9]+.[0-9]+-dev.[0-9]+`). It uses pinned Flutter `3.50.1`, checks
+  that the pushed tag matches `pubspec.yaml`'s `version`, and runs
+  `flutter pub publish --force` via pub.dev **OIDC** (configured in the pub.dev
+  package admin, with no token in the repo). Pushing the tag is the publish
+  action; there is no manual `pub publish` step, and a published version cannot
+  be unpublished.
+- **CI:** `.github/workflows/flutter.yaml` runs on every push to `main` and every
+  PR with a pinned matrix:
+  - `validate-floor`: `./validate.sh` on Flutter `3.35.0` (`ubuntu-latest`,
+    goldens skipped).
+  - `validate-latest`: `./validate.sh --goldens` (`GOLDENS=true`) on Flutter
+    `3.50.1` (`macos-26`).
+  - Example builds on Flutter `3.50.1`: Android APK (`ubuntu-latest`), iOS
+    simulator (`xcode-27` / Xcode 27.x), and web (`ubuntu-latest`).
+  - `integration-android`: Android API 36 integration tests on Flutter `3.50.1`
+    (`ubuntu-latest`).
+  - `regenerate-goldens`: manual `workflow_dispatch` job on `main` (`macos-26`,
+    Flutter `3.50.1`) that updates golden references and opens a PR.
 - **Trunk-based, no `develop` branch.** `main` is the trunk *and* the release
   branch; the tag gate keeps unreleased work safely on `main`.
 

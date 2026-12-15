@@ -30,6 +30,7 @@
 .pub-cache/
 .pub/
 /build/
+/test/failures/
 
 # Web related
 lib/generated_plugin_registrant.dart
@@ -44,4 +45,24 @@ example/ios/Flutter/ephemeral
 flutter_markdown_plus_latex
 
 # Claude Code project instructions (kept local, not shared via git)
-CLAUDE.md
+/CLAUDE.md
+
+# Adversarial review reports (for the lead to read, never committed)
+/.review/
+
+# Local planning and agent docs (Specs live in Slite; see CLAUDE.md)
+# Exceptions: two files are tracked and public-safe, because a working agent pulls them in and
+# they must name no internal tooling, no personal paths, and no memory locations. Kept out of the
+# pub.dev tarball by .pubignore. Everything else in docs/ is local-only — there is a third file in
+# here (continuation-machine-setup.md) that deliberately stays local precisely because it does
+# name those things.
+/docs/*
+!/docs/release-plan.md
+!/docs/continuation.md
+/.act/
+/AGENTS.md
+/GLOSSARY.md
+/.mimocode/
+
+# Local git worktrees created by the worktree helper (dev only)
+worktrees

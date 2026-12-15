@@ -71,37 +71,38 @@ class MarkdownStyleSheet {
     TextScaler? textScaler,
     this.customBlockAlignments = const <String, WrapAlignment>{},
     this.customBlockTextStyles = const <String, TextStyle?>{},
-  })  : assert(
-          textScaler == null || textScaleFactor == null,
-          'textScaleFactor is deprecated and cannot be specified when textScaler is specified.',
-        ),
-        textScaler = textScaler ??
-            // Internally, only textScaler is used, so convert the scale factor
-            // to a linear scaler.
-            (textScaleFactor == null ? null : TextScaler.linear(textScaleFactor)),
-        _styles = <String, TextStyle?>{
-          'a': a,
-          'p': p,
-          'li': p,
-          'code': code,
-          'pre': p,
-          'h1': h1,
-          'h2': h2,
-          'h3': h3,
-          'h4': h4,
-          'h5': h5,
-          'h6': h6,
-          'em': em,
-          'strong': strong,
-          'del': del,
-          'blockquote': blockquote,
-          'img': img,
-          'table': p,
-          'th': tableHead,
-          'tr': tableBody,
-          'td': tableBody,
-          ...customBlockTextStyles,
-        };
+  }) : assert(
+         textScaler == null || textScaleFactor == null,
+         'textScaleFactor is deprecated and cannot be specified when textScaler is specified.',
+       ),
+       textScaler =
+           textScaler ??
+           // Internally, only textScaler is used, so convert the scale factor
+           // to a linear scaler.
+           (textScaleFactor == null ? null : TextScaler.linear(textScaleFactor)),
+       _styles = <String, TextStyle?>{
+         'a': a,
+         'p': p,
+         'li': p,
+         'code': code,
+         'pre': p,
+         'h1': h1,
+         'h2': h2,
+         'h3': h3,
+         'h4': h4,
+         'h5': h5,
+         'h6': h6,
+         'em': em,
+         'strong': strong,
+         'del': del,
+         'blockquote': blockquote,
+         'img': img,
+         'table': p,
+         'th': tableHead,
+         'tr': tableBody,
+         'td': tableBody,
+         ...customBlockTextStyles,
+       };
 
   /// Creates a [MarkdownStyleSheet] from the [TextStyle]s in the provided [ThemeData].
   factory MarkdownStyleSheet.fromTheme(ThemeData theme) {
@@ -230,11 +231,7 @@ class MarkdownStyleSheet {
       a: const TextStyle(color: Colors.blue),
       p: body,
       pPadding: EdgeInsets.zero,
-      code: body!.copyWith(
-        backgroundColor: cardThemeColor,
-        fontFamily: 'monospace',
-        fontSize: body.fontSize! * 0.85,
-      ),
+      code: body!.copyWith(backgroundColor: cardThemeColor, fontFamily: 'monospace', fontSize: body.fontSize! * 0.85),
       h1: h1,
       h1Padding: EdgeInsets.zero,
       h2: h2,
@@ -252,9 +249,7 @@ class MarkdownStyleSheet {
       del: const TextStyle(decoration: TextDecoration.lineThrough),
       blockquote: body,
       img: body,
-      checkbox: body.copyWith(
-        color: primaryColor,
-      ),
+      checkbox: body.copyWith(color: primaryColor),
       blockSpacing: 8.0,
       listIndent: 24.0,
       listBullet: body,
@@ -263,9 +258,7 @@ class MarkdownStyleSheet {
       tableBody: body,
       tableHeadAlign: TextAlign.center,
       tablePadding: const EdgeInsets.only(bottom: 4.0),
-      tableBorder: TableBorder.all(
-        color: dividerColor,
-      ),
+      tableBorder: TableBorder.all(color: dividerColor),
       tableColumnWidth: const FlexColumnWidth(),
       tableCellsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       tableCellsDecoration: const BoxDecoration(),
@@ -273,25 +266,12 @@ class MarkdownStyleSheet {
       blockquoteDecoration: BoxDecoration(
         color: surfaceContainerHighest,
         borderRadius: BorderRadius.circular(3),
-        border: Border(
-          left: BorderSide(
-            color: primary,
-            width: 3,
-          ),
-        ),
+        border: Border(left: BorderSide(color: primary, width: 3)),
       ),
       codeblockPadding: const EdgeInsets.all(8.0),
-      codeblockDecoration: BoxDecoration(
-        color: cardThemeColor ?? cardColor,
-        borderRadius: BorderRadius.circular(2.0),
-      ),
+      codeblockDecoration: BoxDecoration(color: cardThemeColor ?? cardColor, borderRadius: BorderRadius.circular(2.0)),
       horizontalRuleDecoration: BoxDecoration(
-        border: Border(
-          top: BorderSide(
-            width: 5.0,
-            color: dividerColor,
-          ),
-        ),
+        border: Border(top: BorderSide(width: 5.0, color: dividerColor)),
       ),
     );
   }
@@ -307,60 +287,30 @@ class MarkdownStyleSheet {
       ),
       p: textStyle,
       pPadding: EdgeInsets.zero,
-      code: textStyle.copyWith(
-        fontFamily: 'monospace',
-        fontSize: textStyle.fontSize! * 0.85,
-      ),
-      h1: textStyle.copyWith(
-        fontWeight: FontWeight.w500,
-        fontSize: textStyle.fontSize! + 10,
-      ),
+      code: textStyle.copyWith(fontFamily: 'monospace', fontSize: textStyle.fontSize! * 0.85),
+      h1: textStyle.copyWith(fontWeight: FontWeight.w500, fontSize: textStyle.fontSize! + 10),
       h1Padding: EdgeInsets.zero,
-      h2: textStyle.copyWith(
-        fontWeight: FontWeight.w500,
-        fontSize: textStyle.fontSize! + 8,
-      ),
+      h2: textStyle.copyWith(fontWeight: FontWeight.w500, fontSize: textStyle.fontSize! + 8),
       h2Padding: EdgeInsets.zero,
-      h3: textStyle.copyWith(
-        fontWeight: FontWeight.w500,
-        fontSize: textStyle.fontSize! + 6,
-      ),
+      h3: textStyle.copyWith(fontWeight: FontWeight.w500, fontSize: textStyle.fontSize! + 6),
       h3Padding: EdgeInsets.zero,
-      h4: textStyle.copyWith(
-        fontWeight: FontWeight.w500,
-        fontSize: textStyle.fontSize! + 4,
-      ),
+      h4: textStyle.copyWith(fontWeight: FontWeight.w500, fontSize: textStyle.fontSize! + 4),
       h4Padding: EdgeInsets.zero,
-      h5: textStyle.copyWith(
-        fontWeight: FontWeight.w500,
-        fontSize: textStyle.fontSize! + 2,
-      ),
+      h5: textStyle.copyWith(fontWeight: FontWeight.w500, fontSize: textStyle.fontSize! + 2),
       h5Padding: EdgeInsets.zero,
-      h6: textStyle.copyWith(
-        fontWeight: FontWeight.w500,
-      ),
+      h6: textStyle.copyWith(fontWeight: FontWeight.w500),
       h6Padding: EdgeInsets.zero,
-      em: textStyle.copyWith(
-        fontStyle: FontStyle.italic,
-      ),
-      strong: textStyle.copyWith(
-        fontWeight: FontWeight.bold,
-      ),
-      del: textStyle.copyWith(
-        decoration: TextDecoration.lineThrough,
-      ),
+      em: textStyle.copyWith(fontStyle: FontStyle.italic),
+      strong: textStyle.copyWith(fontWeight: FontWeight.bold),
+      del: textStyle.copyWith(decoration: TextDecoration.lineThrough),
       blockquote: textStyle,
       img: textStyle,
-      checkbox: textStyle.copyWith(
-        color: primaryColor,
-      ),
+      checkbox: textStyle.copyWith(color: primaryColor),
       blockSpacing: 8,
       listIndent: 24,
       listBullet: textStyle,
       listBulletPadding: const EdgeInsets.only(right: 4),
-      tableHead: textStyle.copyWith(
-        fontWeight: FontWeight.w600,
-      ),
+      tableHead: textStyle.copyWith(fontWeight: FontWeight.w600),
       tableBody: textStyle,
       tableHeadAlign: TextAlign.center,
       tablePadding: const EdgeInsets.only(bottom: 8),
@@ -368,13 +318,15 @@ class MarkdownStyleSheet {
       tableColumnWidth: const FlexColumnWidth(),
       tableCellsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       tableCellsDecoration: BoxDecoration(
-        color:
-            brightness == Brightness.dark ? CupertinoColors.systemGrey6.darkColor : CupertinoColors.systemGrey6.color,
+        color: brightness == Brightness.dark
+            ? CupertinoColors.systemGrey6.darkColor
+            : CupertinoColors.systemGrey6.color,
       ),
       blockquotePadding: const EdgeInsets.all(16),
       blockquoteDecoration: BoxDecoration(
-        color:
-            brightness == Brightness.dark ? CupertinoColors.systemGrey6.darkColor : CupertinoColors.systemGrey6.color,
+        color: brightness == Brightness.dark
+            ? CupertinoColors.systemGrey6.darkColor
+            : CupertinoColors.systemGrey6.color,
         border: Border(
           left: BorderSide(
             color: brightness == Brightness.dark
@@ -386,8 +338,9 @@ class MarkdownStyleSheet {
       ),
       codeblockPadding: const EdgeInsets.all(8),
       codeblockDecoration: BoxDecoration(
-        color:
-            brightness == Brightness.dark ? CupertinoColors.systemGrey6.darkColor : CupertinoColors.systemGrey6.color,
+        color: brightness == Brightness.dark
+            ? CupertinoColors.systemGrey6.darkColor
+            : CupertinoColors.systemGrey6.color,
       ),
       horizontalRuleDecoration: BoxDecoration(
         border: Border(
