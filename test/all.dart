@@ -2,9 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'all_registry_test.dart' as all_registry_test;
 import 'alert_div_builder_test.dart' as alert_div_builder_test;
 import 'alert_syntax_test.dart' as alert_syntax_test;
+import 'all_registry_test.dart' as all_registry_test;
 import 'blockquote_test.dart' as blockquote_test;
 import 'context_menu_builder_test.dart' as context_menu_builder_test;
 import 'crash_regression_test.dart' as crash_regression_test;
@@ -20,8 +20,8 @@ import 'inline_widget_test.dart' as inline_widget_test;
 import 'line_break_test.dart' as line_break_test;
 import 'link_test.dart' as link_test;
 import 'list_test.dart' as list_test;
-import 'material_ui_test.dart' as material_ui_test;
 import 'markdown_body_shrink_wrap_test.dart' as markdown_body_shrink_wrap_test;
+import 'material_ui_test.dart' as material_ui_test;
 import 'padding_test.dart' as padding_test;
 import 'render_golden_test.dart' as render_golden_test;
 import 'scrollable_test.dart' as scrollable_test;
