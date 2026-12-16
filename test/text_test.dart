@@ -29,6 +29,22 @@ void defineTests() {
       await tester.pumpWidget(boilerplate(const Markdown(data: 'Data2')));
       expectTextStrings(tester.allWidgets, <String>['Data2']);
     });
+
+    testWidgets('isolate parsing renders and updates data', (WidgetTester tester) async {
+      await tester.pumpWidget(boilerplate(const MarkdownBody(data: 'First', useIsolate: true)));
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pumpAndSettle();
+      expectTextStrings(tester.allWidgets, <String>['First']);
+
+      await tester.pumpWidget(boilerplate(const MarkdownBody(data: 'Updated', useIsolate: true)));
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pumpAndSettle();
+      expectTextStrings(tester.allWidgets, <String>['Updated']);
+    });
   });
 
   group('Text', () {

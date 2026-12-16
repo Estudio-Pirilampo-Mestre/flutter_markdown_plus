@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/gestures.dart';
@@ -93,12 +94,7 @@ abstract class MarkdownBlockBuilder extends MarkdownElementBuilder {
     TextStyle? parentStyle, {
     Widget? child,
   }) {
-    return super.visitElementAfterWithContext(
-      context,
-      element,
-      preferredStyle,
-      parentStyle,
-    )!;
+    return super.visitElementAfterWithContext(context, element, preferredStyle, parentStyle)!;
   }
 }
 
@@ -240,6 +236,7 @@ abstract class MarkdownWidget extends StatefulWidget {
     this.fitContent = false,
     this.listItemCrossAxisAlignment = MarkdownListItemCrossAxisAlignment.baseline,
     this.softLineBreak = false,
+    this.useIsolate = false,
   });
 
   /// The Markdown to display.
@@ -362,6 +359,12 @@ abstract class MarkdownWidget extends StatefulWidget {
   /// specification on soft line breaks when lines of text are joined.
   final bool softLineBreak;
 
+  /// Whether to parse Markdown in a separate isolate where supported.
+  ///
+  /// Defaults to false. Platforms without isolate support parse in the current
+  /// isolate. Custom syntaxes must be transferable when this is true.
+  final bool useIsolate;
+
   /// Subclasses should override this function to display the given children,
   /// which are the parsed representation of [data].
   @protected
@@ -372,8 +375,9 @@ abstract class MarkdownWidget extends StatefulWidget {
 }
 
 class _MarkdownWidgetState extends State<MarkdownWidget> implements MarkdownBuilderDelegate {
-  List<Widget>? _children;
+  List<Widget>? _children = <Widget>[];
   final List<GestureRecognizer> _recognizers = <GestureRecognizer>[];
+  int _parseGeneration = 0;
 
   @override
   void didChangeDependencies() {
@@ -386,7 +390,8 @@ class _MarkdownWidgetState extends State<MarkdownWidget> implements MarkdownBuil
     super.didUpdateWidget(oldWidget);
     if (widget.data != oldWidget.data ||
         widget.styleSheet != oldWidget.styleSheet ||
-        widget.forceStrutHeight != oldWidget.forceStrutHeight) {
+        widget.forceStrutHeight != oldWidget.forceStrutHeight ||
+        widget.useIsolate != oldWidget.useIsolate) {
       _parseMarkdown();
     }
   }
@@ -398,7 +403,7 @@ class _MarkdownWidgetState extends State<MarkdownWidget> implements MarkdownBuil
   }
 
   void _parseMarkdown() {
-    _disposeRecognizers();
+    final int generation = ++_parseGeneration;
 
     final md.Document document = md.Document(
       blockSyntaxes: widget.blockSyntaxes,
@@ -409,7 +414,35 @@ class _MarkdownWidgetState extends State<MarkdownWidget> implements MarkdownBuil
 
     // Parse the source Markdown data into nodes of an Abstract Syntax Tree.
     final List<String> lines = const LineSplitter().convert(widget.data);
-    final List<md.Node> astNodes = document.parseLines(lines);
+    if (widget.useIsolate) {
+      unawaited(_parseMarkdownInIsolate(document, lines, generation));
+      return;
+    }
+
+    _buildChildren(document.parseLines(lines));
+  }
+
+  Future<void> _parseMarkdownInIsolate(md.Document document, List<String> lines, int generation) async {
+    try {
+      final List<md.Node> astNodes = await document.parseLinesAsync(lines, useIsolate: true);
+      if (!mounted || generation != _parseGeneration) {
+        return;
+      }
+
+      setState(() => _buildChildren(astNodes));
+    } catch (error, stackTrace) {
+      if (!mounted || generation != _parseGeneration) {
+        return;
+      }
+
+      FlutterError.reportError(
+        FlutterErrorDetails(exception: error, stack: stackTrace, library: 'flutter_markdown_plus'),
+      );
+    }
+  }
+
+  void _buildChildren(List<md.Node> astNodes) {
+    _disposeRecognizers();
 
     // Configure a Markdown widget builder to traverse the AST nodes and
     // create a widget tree based on the elements.
@@ -507,6 +540,7 @@ class MarkdownBody extends MarkdownWidget {
     this.shrinkWrap = true,
     super.fitContent = true,
     super.softLineBreak,
+    super.useIsolate,
   });
 
   /// If [shrinkWrap] is `true`, [MarkdownBody] will take the minimum height
@@ -566,6 +600,7 @@ class Markdown extends MarkdownWidget {
     this.shrinkWrap = false,
     this.noScroll = false,
     super.softLineBreak,
+    super.useIsolate,
   });
 
   /// The amount of space by which to inset the children.
